@@ -116,10 +116,27 @@ export default function Report() {
             <h2>
               <Scale size={18} color="#2f6b4c" /> Sua meta
             </h2>
-            <div className="grid g3">
-              <Metric label="Gordura a perder" value={fmt(meta.plan.fatToLose, 1)} unit="kg" />
-              <Metric label="Peso-alvo" value={fmt(meta.plan.targetWeight, 1)} unit="kg" />
-              <Metric label="% de gordura na meta" value={fmt(meta.plan.targetFatPct, 1)} unit="%" />
+            <div className="meta-hero">
+              <div>
+                <div className="meta-hero-k">PESO-ALVO</div>
+                <div className="meta-hero-big">
+                  {fmt(meta.plan.targetWeight, 1)} <small>kg</small>
+                </div>
+              </div>
+              <div className="meta-hero-side">
+                <div>
+                  <div className="meta-hero-k">Gordura a perder</div>
+                  <div className="meta-hero-med">
+                    {fmt(meta.plan.fatToLose, 1)} <small>kg</small>
+                  </div>
+                </div>
+                <div>
+                  <div className="meta-hero-k">% de gordura na meta</div>
+                  <div className="meta-hero-med">
+                    {fmt(meta.plan.targetFatPct, 1)} <small>%</small>
+                  </div>
+                </div>
+              </div>
             </div>
             <p className="small" style={{ color: '#55625b', marginTop: 10 }}>
               A meta mantém a sua massa magra ({fmt(meta.plan.leanMass, 1)} kg) e reduz a gordura corporal.

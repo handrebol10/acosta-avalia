@@ -1651,3 +1651,23 @@ input[type='number']::-webkit-inner-spin-button {
 .goal-prog-track span.late {
   background: var(--gold);
 }
+
+.meta-hero {
+  background: var(--accent);
+  border-radius: 12px;
+  padding: 18px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  color: #fff;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.meta-hero-k { font-size: 12px; letter-spacing: 0.04em; color: #cfe3d6; font-weight: 600; }
+.meta-hero-big { font-size: 48px; line-height: 1.05; font-weight: 700; color: #fff; }
+.meta-hero-big small { font-size: 20px; color: #cfe3d6; font-weight: 600; }
+.meta-hero-side { display: flex; gap: 28px; }
+.meta-hero-med { font-size: 28px; font-weight: 700; color: #f3c77a; }
+.meta-hero-med small { font-size: 14px; color: #cfe3d6; font-weight: 600; }

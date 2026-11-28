@@ -315,10 +315,21 @@ function MetaBlock({ a, st, r, settings }: { a: Assessment; st: Student; r: Resu
   const { plan, weeks } = meta
   return (
     <Section title="Sua meta" keep>
-      <View style={s.row}>
-        <Kpi k="Gordura a perder" v={fmt(plan.fatToLose, 1)} unit="kg" />
-        <Kpi k="Peso-alvo" v={fmt(plan.targetWeight, 1)} unit="kg" />
-        <Kpi k="% de gordura na meta" v={fmt(plan.targetFatPct, 1)} unit="%" last />
+      <View style={{ backgroundColor: C.green, borderRadius: 8, padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <View>
+          <Text style={{ fontSize: 8, color: '#CFE3D6', fontWeight: 700 }}>{t('PESO-ALVO')}</Text>
+          <Text style={{ fontSize: 30, color: '#FFFFFF', fontWeight: 700 }}>{t(`${fmt(plan.targetWeight, 1)} kg`)}</Text>
+        </View>
+        <View style={{ flexDirection: 'row' }}>
+          <View style={{ marginRight: 22 }}>
+            <Text style={{ fontSize: 8, color: '#CFE3D6' }}>{t('Gordura a perder')}</Text>
+            <Text style={{ fontSize: 18, color: '#F3C77A', fontWeight: 700 }}>{t(`${fmt(plan.fatToLose, 1)} kg`)}</Text>
+          </View>
+          <View>
+            <Text style={{ fontSize: 8, color: '#CFE3D6' }}>{t('% de gordura na meta')}</Text>
+            <Text style={{ fontSize: 18, color: '#F3C77A', fontWeight: 700 }}>{t(`${fmt(plan.targetFatPct, 1)} %`)}</Text>
+          </View>
+        </View>
       </View>
       <Text style={[s.small, { marginTop: 6 }]}>
         {t(`A meta mantém a sua massa magra (${fmt(plan.leanMass, 1)} kg) e reduz a gordura corporal. ${weeks ? `Prazo planejado: cerca de ${weeks} semanas, com reavaliação a cada 4 a 6 semanas.` : 'Vamos reavaliar a cada 4 a 6 semanas para ajustar o caminho.'} Os valores são estimativas e podem mudar conforme o seu corpo responde.`)}
