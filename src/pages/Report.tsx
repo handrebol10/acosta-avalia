@@ -3,6 +3,8 @@ import { Activity, ArrowLeft, HeartPulse, PersonStanding, Ruler, Scale } from 'l
 import { ExportActions } from '../components/ExportActions'
 import { usePhoto, useStore } from '../lib/store'
 import { clientGoal } from '../lib/goal'
+import { metricInfo } from '../lib/metrics'
+import { CLIENT_STATUS, goalViews } from '../lib/studentGoals'
 import {
   classifyBmi,
   classifyBp,
@@ -32,6 +34,7 @@ export default function Report() {
 
   const r = computeResults(a, s)
   const meta = clientGoal(a, s, r, settings.goalLimits)
+  const myGoals = goalViews(s, assessments.filter((x) => x.studentId === s.id && x.date <= a.date), a.date).filter((g) => g.source === 'manual')
   const prev = assessments
     .filter((x) => x.studentId === s.id && x.date < a.date)
     .sort((x, y) => y.date.localeCompare(x.date))[0]
@@ -122,6 +125,38 @@ export default function Report() {
               A meta mantém a sua massa magra ({fmt(meta.plan.leanMass, 1)} kg) e reduz a gordura corporal.
               {meta.weeks ? ` Prazo planejado: cerca de ${meta.weeks} semanas, com reavaliação a cada 4 a 6 semanas.` : ' Vamos reavaliar a cada 4 a 6 semanas para ajustar o caminho.'} Os valores são estimativas e podem mudar conforme o seu corpo responde.
             </p>
+          </section>
+        )}
+
+        {myGoals.length > 0 && (
+          <section className="report-section">
+            <h2>
+              <Scale size={18} color="#2f6b4c" /> Metas e progresso
+            </h2>
+            <div className="grid g2">
+              {myGoals.map((g) => {
+                const m = metricInfo(g.metric)
+                const f = (v: number) => `${fmt(v, m.digits)}${m.unit}`
+                return (
+                  <div key={g.id} className="goal-item">
+                    <div className="row" style={{ justifyContent: 'space-between' }}>
+                      <strong>{m.label}</strong>
+                      <span className={`badge ${g.status === 'atrasada' ? 't-warn' : g.status === 'sem-avanco' ? 't-neutral' : 't-good'}`}>{CLIENT_STATUS[g.status]}</span>
+                    </div>
+                    <p className="small" style={{ color: '#55625b' }}>
+                      {f(g.start)} para {f(g.current)}, meta {f(g.target)}
+                      {g.deadline ? `, até ${fmtDate(g.deadline)}` : ''}
+                    </p>
+                    <div className="goal-prog">
+                      <div className="goal-prog-track">
+                        <span className={g.status === 'atrasada' ? 'late' : ''} style={{ width: `${g.progress * 100}%` }} />
+                      </div>
+                      <b>{Math.round(g.progress * 100)}%</b>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
           </section>
         )}
 

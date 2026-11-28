@@ -22,6 +22,9 @@ import {
   type Results,
 } from '../lib/calc'
 import { clientGoal } from '../lib/goal'
+import { metricInfo, metricValue } from '../lib/metrics'
+import { CLIENT_STATUS, goalViews, type GoalView } from '../lib/studentGoals'
+import type { MetricKey } from '../lib/types'
 import { ACTIVITY_LEVELS, CIRCS, FMS, FOLDS, PARQ, PHOTO_VIEWS, POSTURE, PROTOCOLS } from '../lib/catalog'
 
 const C = {
@@ -88,6 +91,7 @@ export function AssessmentPdf({ a, st, history, settings, photos }: PdfData) {
   const prev = [...history].filter((x) => x.date < a.date).pop()
   const pr = prev ? computeResults(prev, st) : null
   const upTo = history.filter((x) => x.date <= a.date)
+  const goals = goalViews(st, upTo, a.date)
 
   return (
     <Document title={`Avaliação física · ${st.name} · ${fmtDate(a.date)}`} author={settings.evaluatorName || 'ACOSTA Avalia'} creator="ACOSTA Avalia" subject="Relatório de avaliação física" language="pt-BR">
@@ -112,6 +116,7 @@ export function AssessmentPdf({ a, st, history, settings, photos }: PdfData) {
 
         <Composicao a={a} st={st} r={r} pr={pr} prev={prev} />
         <MetaBlock a={a} st={st} r={r} settings={settings} />
+        <MetasBlock goals={goals} />
         <Saude a={a} st={st} r={r} />
         <Anamnese a={a} />
         <Perimetros a={a} prev={prev} />
@@ -119,7 +124,7 @@ export function AssessmentPdf({ a, st, history, settings, photos }: PdfData) {
         <Aptidao a={a} st={st} r={r} prev={prev} pr={pr} />
         <FmsBlock a={a} r={r} />
         <Postural a={a} photos={photos} />
-        {upTo.length > 1 && <Evolucao history={upTo} st={st} />}
+        {upTo.length > 1 && <Evolucao history={upTo} st={st} goals={goals} />}
 
         {a.notes ? (
           <Section title="Conclusão e recomendações">
@@ -322,6 +327,39 @@ function MetaBlock({ a, st, r, settings }: { a: Assessment; st: Student; r: Resu
   )
 }
 
+function MetasBlock({ goals }: { goals: GoalView[] }) {
+  // As metas de composição corporal da avaliação já aparecem em "Sua meta"
+  const list = goals.filter((g) => g.source === 'manual')
+  if (list.length === 0) return null
+  return (
+    <Section title="Metas e progresso">
+      {list.map((g) => {
+        const m = metricInfo(g.metric)
+        const f = (v: number) => `${fmt(v, m.digits)}${m.unit}`
+        const late = g.status === 'atrasada'
+        const tone = g.status === 'atingida' || g.status === 'no-caminho' ? TONE.good : late ? TONE.warn : TONE.neutral
+        return (
+          <View key={g.id} style={{ marginBottom: 7 }} wrap={false}>
+            <View style={[s.row, { justifyContent: 'space-between', alignItems: 'center' }]}>
+              <Text style={s.bold}>{t(m.label)}</Text>
+              <Text style={[s.badge, { color: tone.fg, backgroundColor: tone.bg }]}>{t(CLIENT_STATUS[g.status])}</Text>
+            </View>
+            <Text style={[s.small, { marginTop: 2 }]}>
+              {t(`${f(g.start)} para ${f(g.current)}, meta ${f(g.target)}${g.deadline ? `, até ${fmtDate(g.deadline)}` : ''}`)}
+            </Text>
+            <View style={[s.row, { alignItems: 'center', marginTop: 3 }]}>
+              <View style={{ width: '90%', height: 5, backgroundColor: '#E4EAE6', borderRadius: 3 }}>
+                <View style={{ width: `${Math.round(g.progress * 100)}%`, height: 5, borderRadius: 3, backgroundColor: late ? C.gold : C.green }} />
+              </View>
+              <Text style={[s.bold, { width: '10%', textAlign: 'right', fontSize: 8.4 }]}>{Math.round(g.progress * 100)}%</Text>
+            </View>
+          </View>
+        )
+      })}
+    </Section>
+  )
+}
+
 function Saude({ a, st, r }: { a: Assessment; st: Student; r: Results }) {
   const { systolic: sy, diastolic: di, restingHr: hr } = a.vitals
   const rows: [string, string, Classification | null][] = [
@@ -514,12 +552,12 @@ function Postural({ a, photos }: { a: Assessment; photos: PdfData['photos'] }) {
   )
 }
 
-function MiniChart({ title, points, unit }: { title: string; points: { date: string; value: number }[]; unit: string }) {
+function MiniChart({ title, points, unit, target, digits = 1 }: { title: string; points: { date: string; value: number }[]; unit: string; target?: number; digits?: number }) {
   const W = 250
   const H = 92
   const pad = { l: 8, r: 8, t: 16, b: 14 }
   if (points.length < 2) return null
-  const vals = points.map((p) => p.value)
+  const vals = points.map((p) => p.value).concat(target !== undefined ? [target] : [])
   let lo = Math.min(...vals)
   let hi = Math.max(...vals)
   const span = hi - lo || 1
@@ -536,18 +574,26 @@ function MiniChart({ title, points, unit }: { title: string; points: { date: str
         <View style={[s.row, { justifyContent: 'space-between' }]}>
           <Text style={[s.bold, { fontSize: 8.6 }]}>{t(title)}</Text>
           <Text style={{ fontSize: 8, color: C.muted }}>
-            {fmt(first, 1)} para {fmt(last, 1)} {unit} ({d >= 0 ? '+' : '-'}
-            {fmt(Math.abs(d), 1)})
+            {fmt(first, digits)} para {fmt(last, digits)} {unit} ({d >= 0 ? '+' : '-'}
+            {fmt(Math.abs(d), digits)})
           </Text>
         </View>
         <Svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: H * 0.92 }}>
           <Line x1={pad.l} x2={W - pad.r} y1={H - pad.b} y2={H - pad.b} stroke={C.line} strokeWidth={0.6} />
+          {target !== undefined && (
+            <G>
+              <Line x1={pad.l} x2={W - pad.r} y1={y(target)} y2={y(target)} stroke={C.gold} strokeWidth={1.2} strokeDasharray="4 3" />
+              <Text x={W - pad.r} y={y(target) - 3} style={{ fontSize: 6.8, fill: C.goldDeep }} textAnchor="end">
+                {t(`Meta ${fmt(target, digits)}`)}
+              </Text>
+            </G>
+          )}
           <Polyline points={points.map((p, i) => `${x(i)},${y(p.value)}`).join(' ')} stroke={C.green} strokeWidth={2} fill="none" />
           {points.map((p, i) => (
             <G key={i}>
               <Circle cx={x(i)} cy={y(p.value)} r={3} fill="#FFFFFF" stroke={C.green} strokeWidth={1.6} />
               <Text x={x(i)} y={y(p.value) - 6} style={{ fontSize: 7, fill: C.ink }} textAnchor="middle">
-                {fmt(p.value, 1)}
+                {fmt(p.value, digits)}
               </Text>
               <Text x={x(i)} y={H - 3} style={{ fontSize: 6.4, fill: C.faint }} textAnchor="middle">
                 {fmtDate(p.date).slice(0, 5)}
@@ -560,16 +606,18 @@ function MiniChart({ title, points, unit }: { title: string; points: { date: str
   )
 }
 
-function Evolucao({ history, st }: { history: Assessment[]; st: Student }) {
+function Evolucao({ history, st, goals }: { history: Assessment[]; st: Student; goals: GoalView[] }) {
   const res = history.map((h) => ({ h, r: computeResults(h, st) }))
-  const series = (fn: (x: (typeof res)[number]) => number | undefined) =>
-    res.map((x) => ({ date: x.h.date, value: fn(x) })).filter((p): p is { date: string; value: number } => isNum(p.value))
-  const charts = [
-    { title: 'Peso', unit: 'kg', points: series((x) => x.h.anthro.weight) },
-    { title: '% Gordura', unit: '%', points: series((x) => x.r.comp?.fatPct) },
-    { title: 'Massa magra', unit: 'kg', points: series((x) => x.r.leanMass) },
-    { title: 'Cintura', unit: 'cm', points: series((x) => x.h.anthro.circ.cintura) },
-  ].filter((c) => c.points.length > 1)
+  // Gráficos fixos e um gráfico para cada medida que tenha meta, com a linha da meta
+  const keys: MetricKey[] = ['weight', 'fat', 'lean', 'cintura']
+  for (const g of goals) if (!keys.includes(g.metric)) keys.push(g.metric)
+  const charts = keys
+    .map((k) => {
+      const m = metricInfo(k)
+      const points = history.map((h) => ({ date: h.date, value: metricValue(k, h, st) })).filter((p): p is { date: string; value: number } => isNum(p.value))
+      return { title: m.label, unit: m.unit.trim(), digits: m.digits, points, target: goals.find((g) => g.metric === k)?.target }
+    })
+    .filter((c) => c.points.length > 1)
   return (
     <Section title="Evolução">
       <View style={[s.row, { flexWrap: 'wrap', marginRight: -8 }]}>

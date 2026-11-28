@@ -84,3 +84,11 @@ export function goalViews(s: Student, assessments: Assessment[], now: string): G
   }
   return out
 }
+
+/** Rótulos do status em linguagem para a aluna (relatório e PDF) */
+export const CLIENT_STATUS: Record<GoalStatus, string> = {
+  atingida: 'Atingida',
+  'no-caminho': 'No caminho',
+  atrasada: 'Precisa de atenção',
+  'sem-avanco': 'Começando',
+}
