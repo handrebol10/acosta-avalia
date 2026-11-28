@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import { Download, Upload } from 'lucide-react'
 import { useStore, today } from '../lib/store'
-import { Explain, Field, Seg } from '../components/ui'
+import { Explain, Field, NumInput, Seg } from '../components/ui'
+import { DEFAULT_GOAL_LIMITS } from '../lib/goal'
 
 export default function SettingsPage() {
   const { settings, saveSettings, exportBackup, importBackup, students, assessments } = useStore()
@@ -69,6 +70,29 @@ export default function SettingsPage() {
             { v: 'dark', label: 'Escuro' },
           ]}
         />
+      </section>
+
+      <section className="card">
+        <div className="card-head">
+          <div>
+            <h2>Limites dos avisos de meta</h2>
+            <p className="sub">Usados para avisar quando uma meta de emagrecimento é grande ou rápida demais. Ajuste conforme o seu critério técnico.</p>
+          </div>
+          <button className="btn sm" onClick={() => saveSettings({ ...settings, goalLimits: DEFAULT_GOAL_LIMITS })}>
+            Restaurar padrão
+          </button>
+        </div>
+        <div className="grid g3">
+          <Field label="Perda máxima por semana" hint="Em % do peso corporal. Acima disso o app avisa que o ritmo é acelerado. Padrão: 1%.">
+            <NumInput value={settings.goalLimits.maxWeeklyPct} unit="%" range={[0.1, 3]} onChange={(v) => v !== undefined && saveSettings({ ...settings, goalLimits: { ...settings.goalLimits, maxWeeklyPct: v } })} />
+          </Field>
+          <Field label="Perda máxima por etapa" hint="Em % do peso corporal. Acima disso o app sugere dividir a meta em etapas. Padrão: 10%.">
+            <NumInput value={settings.goalLimits.maxTotalPct} unit="%" range={[1, 30]} onChange={(v) => v !== undefined && saveSettings({ ...settings, goalLimits: { ...settings.goalLimits, maxTotalPct: v } })} />
+          </Field>
+          <Field label="IMC mínimo da meta" hint="Metas que resultem em IMC abaixo deste valor recebem aviso vermelho. Padrão: 18,5 (limite inferior da OMS).">
+            <NumInput value={settings.goalLimits.minBmi} range={[15, 25]} onChange={(v) => v !== undefined && saveSettings({ ...settings, goalLimits: { ...settings.goalLimits, minBmi: v } })} />
+          </Field>
+        </div>
       </section>
 
       <section className="card">

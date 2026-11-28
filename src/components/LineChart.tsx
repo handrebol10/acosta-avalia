@@ -15,12 +15,15 @@ export function LineChart({
   label = 'Indicador',
   goodWhen = 'neutral',
   height = 220,
+  target,
 }: {
   points: Point[]
   unit?: string
   label?: string
   goodWhen?: 'up' | 'down' | 'neutral'
   height?: number
+  /** Valor da meta: desenha uma linha tracejada */
+  target?: number
 }) {
   if (points.length === 0) {
     return (
@@ -42,7 +45,7 @@ export function LineChart({
   const W = 640
   const H = height
   const pad = { l: 44, r: 24, t: 26, b: 30 }
-  const vals = points.map((p) => p.value)
+  const vals = points.map((p) => p.value).concat(target !== undefined ? [target] : [])
   let lo = Math.min(...vals)
   let hi = Math.max(...vals)
   const span = hi - lo || Math.max(Math.abs(hi) * 0.1, 1)
@@ -91,6 +94,15 @@ export function LineChart({
             </text>
           </g>
         ))}
+        {target !== undefined && (
+          <g>
+            <title>{`Meta: ${fmt(target, 1)}${unit}`}</title>
+            <line x1={pad.l} x2={W - pad.r} y1={y(target)} y2={y(target)} stroke="var(--gold)" strokeWidth={2} strokeDasharray="6 5" />
+            <text x={W - pad.r} y={y(target) - 6} textAnchor="end" style={{ fill: 'var(--gold-deep)', fontWeight: 700 }}>
+              Meta {fmt(target, 1)}
+            </text>
+          </g>
+        )}
         {points.length > 1 && <path d={area} fill="url(#area)" />}
         {points.length > 1 && <path d={line} fill="none" stroke="var(--accent)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />}
         {points.map((p, i) => (

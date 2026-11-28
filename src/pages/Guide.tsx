@@ -11,6 +11,18 @@ const SECTIONS: { title: string; body: string; formula?: string; items?: string[
     ],
   },
   {
+    title: 'Meta de composição corporal',
+    body: 'A meta por % de gordura assume que a massa magra é mantida e só a gordura diminui. O app calcula o peso-alvo, quanto de gordura perder e em quanto tempo, e avisa quando a meta ou o prazo não são saudáveis.',
+    formula: 'Peso-alvo = massa magra ÷ (1 − %G desejado)\nGordura a perder = peso atual − peso-alvo\nDéficit diário ≈ kg por semana × 7.700 ÷ 7 (kcal)',
+    items: [
+      'Ritmo usual de perda: o CDC cita cerca de 1 a 2 libras (0,45 a 0,9 kg) por semana. O app avisa acima de 1% do peso por semana (ajustável em Ajustes).',
+      'Perda total por etapa acima de 10% do peso: o app sugere dividir em etapas e reavaliar a cada 4 a 6 semanas.',
+      'Meta abaixo da faixa essencial de gordura (ACE) ou IMC abaixo de 18,5 (OMS): aviso vermelho.',
+      'A regra de 7.700 kcal por kg de gordura (3.500 kcal por libra) é uma estimativa, e o corpo se adapta.',
+      'Fonte (CDC): https://www.cdc.gov/healthy-weight-growth/losing-weight/index.html',
+    ],
+  },
+  {
     title: 'IMC · Índice de Massa Corporal',
     body: 'Relação simples entre peso e altura, usada pela OMS para triagem populacional. Não diferencia gordura de músculo: um aluno musculoso pode ter IMC alto e baixo %G.',
     formula: 'IMC = peso (kg) ÷ estatura² (m)',

@@ -7,6 +7,7 @@ import { CIRCS } from '../lib/catalog'
 import type { Assessment, Student } from '../lib/types'
 import { StudentForm } from '../components/StudentForm'
 import { LineChart } from '../components/LineChart'
+import { planGoal } from '../lib/goal'
 import { Delta, Seg, initials } from '../components/ui'
 
 type MetricKey = 'weight' | 'fat' | 'lean' | 'fatMass' | 'bmi' | 'cintura' | 'abdomen' | 'quadril' | 'vo2'
@@ -91,6 +92,13 @@ export default function StudentDetail() {
   const first = mine[0]
   const last = mine[mine.length - 1]
 
+  // Meta da avaliação mais recente que tenha uma meta definida
+  const goalAssessment = [...mine].reverse().find((a) => a.goal && isNum(a.goal.value))
+  const goalPlan = goalAssessment ? planGoal(goalAssessment, computeResults(goalAssessment, s), goalAssessment.goal) : null
+  const targetByMetric: Partial<Record<MetricKey, number | undefined>> = goalPlan
+    ? { weight: goalPlan.targetWeight, fat: goalPlan.targetFatPct, lean: goalPlan.leanMass, fatMass: goalPlan.targetFatMass, bmi: goalPlan.targetBmi }
+    : {}
+
   return (
     <div className="page">
       <Link to="/alunos" className="btn ghost sm" style={{ alignSelf: 'flex-start' }}>
@@ -134,7 +142,7 @@ export default function StudentDetail() {
           <div style={{ marginBottom: 16 }}>
             <Seg label="Indicador do gráfico" value={metric} onChange={setMetric} options={METRICS.map((m) => ({ v: m.v, label: m.label }))} />
           </div>
-          <LineChart points={points} unit={unit} label={METRICS.find((m) => m.v === metric)!.label} goodWhen={GOOD_WHEN[metric]} />
+          <LineChart points={points} unit={unit} label={METRICS.find((m) => m.v === metric)!.label} goodWhen={GOOD_WHEN[metric]} target={targetByMetric[metric]} />
         </section>
       )}
 

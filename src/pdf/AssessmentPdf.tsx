@@ -21,6 +21,7 @@ import {
   isNum,
   type Results,
 } from '../lib/calc'
+import { clientGoal } from '../lib/goal'
 import { ACTIVITY_LEVELS, CIRCS, FMS, FOLDS, PARQ, PHOTO_VIEWS, POSTURE, PROTOCOLS } from '../lib/catalog'
 
 const C = {
@@ -110,6 +111,7 @@ export function AssessmentPdf({ a, st, history, settings, photos }: PdfData) {
         )}
 
         <Composicao a={a} st={st} r={r} pr={pr} prev={prev} />
+        <MetaBlock a={a} st={st} r={r} settings={settings} />
         <Saude a={a} st={st} r={r} />
         <Anamnese a={a} />
         <Perimetros a={a} prev={prev} />
@@ -298,6 +300,24 @@ function Composicao({ a, st, r, pr, prev }: { a: Assessment; st: Student; r: Res
           </Text>
         </>
       )}
+    </Section>
+  )
+}
+
+function MetaBlock({ a, st, r, settings }: { a: Assessment; st: Student; r: Results; settings: Settings }) {
+  const meta = clientGoal(a, st, r, settings.goalLimits)
+  if (!meta) return null
+  const { plan, weeks } = meta
+  return (
+    <Section title="Sua meta" keep>
+      <View style={s.row}>
+        <Kpi k="Gordura a perder" v={fmt(plan.fatToLose, 1)} unit="kg" />
+        <Kpi k="Peso-alvo" v={fmt(plan.targetWeight, 1)} unit="kg" />
+        <Kpi k="% de gordura na meta" v={fmt(plan.targetFatPct, 1)} unit="%" last />
+      </View>
+      <Text style={[s.small, { marginTop: 6 }]}>
+        {t(`A meta mantém a sua massa magra (${fmt(plan.leanMass, 1)} kg) e reduz a gordura corporal. ${weeks ? `Prazo planejado: cerca de ${weeks} semanas, com reavaliação a cada 4 a 6 semanas.` : 'Vamos reavaliar a cada 4 a 6 semanas para ajustar o caminho.'} Os valores são estimativas e podem mudar conforme o seu corpo responde.`)}
+      </Text>
     </Section>
   )
 }

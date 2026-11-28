@@ -99,15 +99,32 @@ export interface Assessment {
     vo2Direct?: number
   }
   fms: Partial<Record<FmsKey, number>>
+  goal?: Goal
   notes?: string
   createdAt: string
   updatedAt: string
+}
+
+export type GoalMode = 'fat' | 'weight' | 'bmi'
+
+/** Meta de composição corporal: % de gordura, peso (kg) ou IMC, com prazo opcional em semanas */
+export interface Goal {
+  mode: GoalMode
+  value?: number
+  weeks?: number
+}
+
+export interface GoalLimits {
+  maxWeeklyPct: number
+  maxTotalPct: number
+  minBmi: number
 }
 
 export interface Settings {
   evaluatorName: string
   cref: string
   theme: 'system' | 'light' | 'dark'
+  goalLimits: GoalLimits
 }
 
 export type Tone = 'good' | 'ok' | 'warn' | 'bad' | 'neutral'

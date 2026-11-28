@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { del, get, keys, set } from 'idb-keyval'
 import type { Assessment, Settings, Student } from './types'
+import { DEFAULT_GOAL_LIMITS } from './goal'
 
 const K = { students: 'students', assessments: 'assessments', settings: 'settings' }
 const PHOTO_PREFIX = 'photo:'
 
-const DEFAULT_SETTINGS: Settings = { evaluatorName: '', cref: '', theme: 'system' }
+const DEFAULT_SETTINGS: Settings = { evaluatorName: '', cref: '', theme: 'system', goalLimits: DEFAULT_GOAL_LIMITS }
 
 interface Store {
   ready: boolean
@@ -37,7 +38,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     Promise.all([get<Student[]>(K.students), get<Assessment[]>(K.assessments), get<Settings>(K.settings)]).then(([s, a, st]) => {
       setStudents(s ?? [])
       setAssessments(a ?? [])
-      setSettings({ ...DEFAULT_SETTINGS, ...st })
+      setSettings({ ...DEFAULT_SETTINGS, ...st, goalLimits: { ...DEFAULT_GOAL_LIMITS, ...st?.goalLimits } })
       setReady(true)
     })
   }, [])
@@ -106,7 +107,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     for (const [k, v] of Object.entries(data.photos ?? {})) await set(k, v)
     setStudents(data.students ?? [])
     setAssessments(data.assessments ?? [])
-    if (data.settings) setSettings({ ...DEFAULT_SETTINGS, ...data.settings })
+    if (data.settings) setSettings({ ...DEFAULT_SETTINGS, ...data.settings, goalLimits: { ...DEFAULT_GOAL_LIMITS, ...data.settings.goalLimits } })
   }, [])
 
   const value = useMemo<Store>(

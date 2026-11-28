@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Camera, Check, FileText, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, Camera, Check, FileText, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react'
 import { compressImage, deletePhoto, savePhoto, usePhoto, useStore } from '../lib/store'
 import {
   classifyBmi,
@@ -21,10 +21,11 @@ import {
   type Results,
 } from '../lib/calc'
 import { ACTIVITY_LEVELS, CIRCS, FMS, FMS_SCORES, FOLDS, PARQ, PHOTO_VIEWS, POSTURE, PROTOCOLS } from '../lib/catalog'
-import type { ActivityLevel, Assessment, PhotoView, ProtocolKey, Student, Vo2Test } from '../lib/types'
+import { evaluateGoal, paceScenarios, planGoal, suggestGoal, worstTone, TONE_LABEL } from '../lib/goal'
+import type { ActivityLevel, Assessment, GoalMode, PhotoView, ProtocolKey, Student, Vo2Test } from '../lib/types'
 import { Badge, Explain, FatZones, Field, NumInput, Seg } from '../components/ui'
 
-const STEPS = ['Anamnese', 'Medidas', 'Composição', 'Postural', 'Funcional', 'Conclusão']
+const STEPS = ['Anamnese', 'Medidas', 'Composição', 'Postural', 'Funcional', 'Meta', 'Conclusão']
 
 export default function AssessmentEditor() {
   const { id } = useParams()
@@ -59,6 +60,7 @@ export default function AssessmentEditor() {
     !!r.comp,
     a.posture.findings.length > 0 || Object.values(a.posture.photos).some(Boolean),
     Object.entries(a.fitness).some(([k, v]) => k !== 'vo2Test' && isNum(v)) || Object.values(a.fms).some(isNum),
+    isNum(a.goal?.value),
     !!a.notes,
   ]
 
@@ -125,7 +127,8 @@ export default function AssessmentEditor() {
           {step === 2 && <StepComposicao a={a} s={s} r={r} update={update} />}
           {step === 3 && <StepPostural a={a} update={update} />}
           {step === 4 && <StepFuncional a={a} s={s} r={r} update={update} />}
-          {step === 5 && <StepConclusao a={a} update={update} onReport={() => nav(`/relatorio/${a.id}`)} />}
+          {step === 5 && <StepMeta a={a} s={s} r={r} update={update} />}
+          {step === 6 && <StepConclusao a={a} update={update} onReport={() => nav(`/relatorio/${a.id}`)} />}
 
           <div className="row">
             {step > 0 && (
@@ -730,6 +733,185 @@ function StepConclusao({ a, update, onReport }: StepProps & { onReport: () => vo
         </button>
       </div>
     </section>
+  )
+}
+
+/* ───────── 6. Meta de composição corporal ───────── */
+const GOAL_MODES: { v: GoalMode; label: string; unit?: string; range: [number, number] }[] = [
+  { v: 'fat', label: '% de gordura', unit: '%', range: [5, 60] },
+  { v: 'weight', label: 'Peso-alvo', unit: 'kg', range: [30, 250] },
+  { v: 'bmi', label: 'IMC-alvo', range: [15, 40] },
+]
+
+function StepMeta({ a, s, r, update }: StepProps & { s: Student; r: Results }) {
+  const { settings } = useStore()
+  const limits = settings.goalLimits
+  const goal = a.goal
+  const weight = a.anthro.weight
+  const suggestion = useMemo(() => suggestGoal(a, s, r, limits), [a, s, r, limits])
+  const plan = planGoal(a, r, goal)
+  const alerts = evaluateGoal(a, s, r, goal, limits)
+  const tone = worstTone(alerts)
+
+  if (!r.comp || !isNum(weight) || !isNum(r.leanMass)) {
+    return (
+      <section className="card">
+        <div className="card-head">
+          <h2>Meta de composição corporal</h2>
+        </div>
+        <Explain>Preencha o peso (etapa Medidas) e a composição corporal (etapa Composição) para definir a meta e ver quanto falta para chegar lá.</Explain>
+      </section>
+    )
+  }
+
+  const mode = GOAL_MODES.find((m) => m.v === (goal?.mode ?? 'fat'))!
+  const scenarios = plan ? paceScenarios(weight, plan.fatToLose) : []
+  const sugPlan = suggestion ? planGoal(a, r, suggestion) : null
+  const sugScen = sugPlan ? paceScenarios(weight, sugPlan.fatToLose).find((x) => x.key === 'moderado') : undefined
+  const sugZone = suggestion && isNum(suggestion.value) ? classifyFat(suggestion.value, s.sex).label : ''
+  const setGoal = (g: Assessment['goal']) => update((d) => void (d.goal = g))
+
+  return (
+    <>
+      <section className="card goal-suggest">
+        <div className="card-head">
+          <div>
+            <span className="eyebrow">Meta sugerida</span>
+            <h2>{suggestion && sugPlan ? `${fmt(suggestion.value, 0)}% de gordura · faixa “${sugZone}”` : 'Já está em uma faixa adequada'}</h2>
+            <p className="sub">
+              {suggestion && sugPlan
+                ? `Peso-alvo de ${fmt(sugPlan.targetWeight, 1)} kg, perdendo ${fmt(sugPlan.fatToLose, 1)} kg de gordura${sugScen ? `. Cerca de ${sugScen.weeks} semanas no ritmo moderado` : ''}, com reavaliação a cada 4 a 6 semanas.`
+                : 'Não há uma meta de emagrecimento sugerida. Se quiser, defina uma meta abaixo.'}
+            </p>
+          </div>
+          {suggestion && sugPlan && (
+            <button className="btn primary" onClick={() => setGoal({ mode: 'fat', value: suggestion.value, weeks: sugScen?.weeks })}>
+              Usar esta meta
+            </button>
+          )}
+        </div>
+      </section>
+
+      <section className="card">
+        <div className="card-head">
+          <div>
+            <h2>Defina a meta</h2>
+            <p className="sub">Digite o valor desejado. O app mostra o resultado e avisa se a meta não for saudável ou realista.</p>
+          </div>
+        </div>
+        <Seg
+          label="Tipo de meta"
+          value={mode.v}
+          onChange={(v) => setGoal({ mode: v, value: undefined, weeks: goal?.weeks })}
+          options={GOAL_MODES.map((m) => ({ v: m.v, label: m.label }))}
+        />
+        <div className="grid g2" style={{ marginTop: 16 }}>
+          <Field label={mode.label} hint="Valor que a aluna quer alcançar. O cálculo assume que a massa magra é mantida.">
+            <NumInput value={goal?.value} unit={mode.unit} range={mode.range} onChange={(v) => setGoal({ mode: mode.v, value: v, weeks: goal?.weeks })} placeholder="Ex.: 24" />
+          </Field>
+          <Field label="Prazo desejado (opcional)" hint="Se informar, o app confere se o ritmo de perda é seguro.">
+            <NumInput value={goal?.weeks} unit="semanas" range={[1, 104]} onChange={(v) => setGoal({ mode: mode.v, value: goal?.value, weeks: v })} placeholder="Ex.: 12" />
+          </Field>
+        </div>
+        <p className="small muted" style={{ marginTop: 12 }}>
+          Hoje: {fmt(weight, 1)} kg · {fmt(r.comp.fatPct, 1)}% de gordura ({fmt(r.fatMass, 1)} kg) · massa magra {fmt(r.leanMass, 1)} kg.
+        </p>
+      </section>
+
+      {goal && isNum(goal.value) && (
+        <>
+          <section className="card">
+            <div className="card-head">
+              <div>
+                <h2>Resultado</h2>
+                <p className="sub">Avaliação da meta digitada</p>
+              </div>
+              <span className={`badge t-${tone === 'good' ? 'good' : tone === 'warn' ? 'warn' : 'bad'}`}>{TONE_LABEL[tone]}</span>
+            </div>
+            {plan ? (
+              <>
+                <div className="grid g3">
+                  <Mini k="Para perder" v={plan.fatToLose > 0 ? `${fmt(plan.fatToLose, 1)} kg (${fmt(plan.pctOfWeight, 1)}%)` : '—'} />
+                  <Mini k="Peso-alvo" v={`${fmt(plan.targetWeight, 1)} kg`} />
+                  <Mini k="% de gordura na meta" v={`${fmt(plan.targetFatPct, 1)}%`} />
+                </div>
+                <div className="goal-bars" aria-hidden="true">
+                  <div className="goal-bar-row">
+                    <span>Hoje</span>
+                    <div className="goal-bar-wrap">
+                      <div className="goal-bar" style={{ width: '100%' }}>
+                        <span className="lean" style={{ flex: r.leanMass }}>Magra {fmt(r.leanMass, 1)}</span>
+                        <span className="fat" style={{ flex: r.fatMass ?? 0 }}>Gorda {fmt(r.fatMass, 1)}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="goal-bar-row">
+                    <span>Meta</span>
+                    <div className="goal-bar-wrap">
+                      <div className="goal-bar" style={{ width: `${Math.min(100, (plan.targetWeight / weight) * 100)}%` }}>
+                        <span className="lean" style={{ flex: plan.leanMass }}>Magra {fmt(plan.leanMass, 1)}</span>
+                        <span className="fat" style={{ flex: plan.targetFatMass }}>Gorda {fmt(plan.targetFatMass, 1)}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : null}
+            <div className="stack" style={{ gap: 10, marginTop: 16 }}>
+              {alerts.map((al) => (
+                <div key={al.title} className={`goal-alert t-${al.tone}`} role={al.tone === 'good' ? 'status' : 'alert'}>
+                  {al.tone === 'good' ? <Check size={18} aria-hidden="true" /> : al.tone === 'bad' ? <ShieldAlert size={18} aria-hidden="true" /> : <AlertTriangle size={18} aria-hidden="true" />}
+                  <div>
+                    <strong>{al.title}.</strong> {al.text}
+                    {al.suggestion && (
+                      <div style={{ marginTop: 4 }}>
+                        <strong>Sugestão:</strong> {al.suggestion}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {scenarios.length > 0 && (
+            <section className="card">
+              <div className="card-head">
+                <div>
+                  <h2>Em quanto tempo</h2>
+                  <p className="sub">Toque em um ritmo para usar o prazo dele.</p>
+                </div>
+              </div>
+              <div className="grid g3">
+                {scenarios.map((sc) => (
+                  <button
+                    key={sc.key}
+                    type="button"
+                    className={`scen ${goal.weeks === sc.weeks ? 'on' : ''}`}
+                    aria-pressed={goal.weeks === sc.weeks}
+                    onClick={() => setGoal({ ...goal, weeks: sc.weeks })}
+                  >
+                    <span className="k">
+                      {sc.label}
+                      {sc.key === 'moderado' ? ' · sugerido' : ''}
+                    </span>
+                    <span className="small muted">{fmt(sc.pct, 2).replace(/,?0+$/, '')}% do peso por semana</span>
+                    <span className="v">
+                      {sc.weeks} <small>semanas</small>
+                    </span>
+                    <span className="small muted">déficit médio de {sc.kcalPerDay} kcal/dia</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <Explain>
+            Estimativa: usa as equações de composição corporal e a regra de 7.700 kcal por kg de gordura. O corpo se adapta ao longo do caminho, então reavalie a cada 4 a 6 semanas. Não substitui avaliação clínica. Os limites dos avisos podem ser ajustados em Ajustes.
+          </Explain>
+        </>
+      )}
+    </>
   )
 }
 

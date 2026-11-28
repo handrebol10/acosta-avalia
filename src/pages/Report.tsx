@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { Activity, ArrowLeft, HeartPulse, PersonStanding, Ruler, Scale } from 'lucide-react'
 import { ExportActions } from '../components/ExportActions'
 import { usePhoto, useStore } from '../lib/store'
+import { clientGoal } from '../lib/goal'
 import {
   classifyBmi,
   classifyBp,
@@ -30,6 +31,7 @@ export default function Report() {
   if (!a || !s) return <p className="muted">Avaliação não encontrada.</p>
 
   const r = computeResults(a, s)
+  const meta = clientGoal(a, s, r, settings.goalLimits)
   const prev = assessments
     .filter((x) => x.studentId === s.id && x.date < a.date)
     .sort((x, y) => y.date.localeCompare(x.date))[0]
@@ -105,6 +107,23 @@ export default function Report() {
             </div>
           )}
         </section>
+
+        {meta && (
+          <section className="report-section">
+            <h2>
+              <Scale size={18} color="#2f6b4c" /> Sua meta
+            </h2>
+            <div className="grid g3">
+              <Metric label="Gordura a perder" value={fmt(meta.plan.fatToLose, 1)} unit="kg" />
+              <Metric label="Peso-alvo" value={fmt(meta.plan.targetWeight, 1)} unit="kg" />
+              <Metric label="% de gordura na meta" value={fmt(meta.plan.targetFatPct, 1)} unit="%" />
+            </div>
+            <p className="small" style={{ color: '#55625b', marginTop: 10 }}>
+              A meta mantém a sua massa magra ({fmt(meta.plan.leanMass, 1)} kg) e reduz a gordura corporal.
+              {meta.weeks ? ` Prazo planejado: cerca de ${meta.weeks} semanas, com reavaliação a cada 4 a 6 semanas.` : ' Vamos reavaliar a cada 4 a 6 semanas para ajustar o caminho.'} Os valores são estimativas e podem mudar conforme o seu corpo responde.
+            </p>
+          </section>
+        )}
 
         <section className="report-section">
           <h2>
