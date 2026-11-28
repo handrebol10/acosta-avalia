@@ -4,25 +4,14 @@ import { ArrowLeft, FileText, Pencil, Plus, Trash2 } from 'lucide-react'
 import { newAssessment, useStore } from '../lib/store'
 import { ageAt, computeResults, fmt, fmtDate, isNum } from '../lib/calc'
 import { CIRCS } from '../lib/catalog'
-import type { Assessment, Student } from '../lib/types'
+import type { MetricKey } from '../lib/types'
+import { METRICS, metricValue } from '../lib/metrics'
 import { StudentForm } from '../components/StudentForm'
 import { LineChart } from '../components/LineChart'
-import { planGoal } from '../lib/goal'
+import { GoalsCard } from '../components/GoalsCard'
+import { goalViews } from '../lib/studentGoals'
+import { today } from '../lib/store'
 import { Delta, Seg, initials } from '../components/ui'
-
-type MetricKey = 'weight' | 'fat' | 'lean' | 'fatMass' | 'bmi' | 'cintura' | 'abdomen' | 'quadril' | 'vo2'
-
-const METRICS: { v: MetricKey; label: string; unit: string }[] = [
-  { v: 'weight', label: 'Peso', unit: ' kg' },
-  { v: 'fat', label: '% Gordura', unit: '%' },
-  { v: 'lean', label: 'Massa magra', unit: ' kg' },
-  { v: 'fatMass', label: 'Massa gorda', unit: ' kg' },
-  { v: 'bmi', label: 'IMC', unit: '' },
-  { v: 'cintura', label: 'Cintura', unit: ' cm' },
-  { v: 'abdomen', label: 'Abdômen', unit: ' cm' },
-  { v: 'quadril', label: 'Quadril', unit: ' cm' },
-  { v: 'vo2', label: 'VO₂máx', unit: '' },
-]
 
 /** Em qual direção a mudança é positiva para o aluno (neutro quando depende do objetivo) */
 const GOOD_WHEN: Record<MetricKey, 'up' | 'down' | 'neutral'> = {
@@ -35,26 +24,9 @@ const GOOD_WHEN: Record<MetricKey, 'up' | 'down' | 'neutral'> = {
   abdomen: 'down',
   quadril: 'neutral',
   vo2: 'up',
-}
-
-function metricValue(k: MetricKey, a: Assessment, s: Student): number | undefined {
-  const r = computeResults(a, s)
-  switch (k) {
-    case 'weight':
-      return a.anthro.weight
-    case 'fat':
-      return r.comp?.fatPct
-    case 'lean':
-      return r.leanMass
-    case 'fatMass':
-      return r.fatMass
-    case 'bmi':
-      return r.bmi
-    case 'vo2':
-      return r.vo2
-    default:
-      return a.anthro.circ[k]
-  }
+  pushups: 'up',
+  situps: 'up',
+  sitReach: 'up',
 }
 
 export default function StudentDetail() {
@@ -92,12 +64,8 @@ export default function StudentDetail() {
   const first = mine[0]
   const last = mine[mine.length - 1]
 
-  // Meta da avaliação mais recente que tenha uma meta definida
-  const goalAssessment = [...mine].reverse().find((a) => a.goal && isNum(a.goal.value))
-  const goalPlan = goalAssessment ? planGoal(goalAssessment, computeResults(goalAssessment, s), goalAssessment.goal) : null
-  const targetByMetric: Partial<Record<MetricKey, number | undefined>> = goalPlan
-    ? { weight: goalPlan.targetWeight, fat: goalPlan.targetFatPct, lean: goalPlan.leanMass, fatMass: goalPlan.targetFatMass, bmi: goalPlan.targetBmi }
-    : {}
+  // Meta da medida selecionada (da página do aluno ou da avaliação)
+  const metricGoal = goalViews(s, mine, today()).find((g) => g.metric === metric)
 
   return (
     <div className="page">
@@ -131,6 +99,8 @@ export default function StudentDetail() {
         </div>
       </section>
 
+      {mine.length > 0 && <GoalsCard s={s} assessments={mine} onChange={(goals) => upsertStudent({ ...s, goals })} />}
+
       {mine.length > 0 && (
         <section className="card">
           <div className="card-head wrap">
@@ -142,7 +112,7 @@ export default function StudentDetail() {
           <div style={{ marginBottom: 16 }}>
             <Seg label="Indicador do gráfico" value={metric} onChange={setMetric} options={METRICS.map((m) => ({ v: m.v, label: m.label }))} />
           </div>
-          <LineChart points={points} unit={unit} label={METRICS.find((m) => m.v === metric)!.label} goodWhen={GOOD_WHEN[metric]} target={targetByMetric[metric]} />
+          <LineChart points={points} unit={unit} label={METRICS.find((m) => m.v === metric)!.label} goodWhen={GOOD_WHEN[metric]} target={metricGoal?.target} targetDate={metricGoal?.deadline} />
         </section>
       )}
 

@@ -16,6 +16,7 @@ export function LineChart({
   goodWhen = 'neutral',
   height = 220,
   target,
+  targetDate,
 }: {
   points: Point[]
   unit?: string
@@ -24,6 +25,8 @@ export function LineChart({
   height?: number
   /** Valor da meta: desenha uma linha tracejada */
   target?: number
+  /** Prazo da meta (aaaa-mm-dd): abre um espaço à direita com a projeção até a meta */
+  targetDate?: string
 }) {
   if (points.length === 0) {
     return (
@@ -51,7 +54,9 @@ export function LineChart({
   const span = hi - lo || Math.max(Math.abs(hi) * 0.1, 1)
   lo -= span * 0.25
   hi += span * 0.25
-  const x = (i: number) => (points.length === 1 ? (pad.l + W - pad.r) / 2 : pad.l + (i / (points.length - 1)) * (W - pad.l - pad.r))
+  const extra = target !== undefined && targetDate && targetDate > last.date ? 1 : 0
+  const slots = points.length + extra
+  const x = (i: number) => (slots === 1 ? (pad.l + W - pad.r) / 2 : pad.l + (i / (slots - 1)) * (W - pad.l - pad.r))
   const y = (v: number) => pad.t + (1 - (v - lo) / (hi - lo)) * (H - pad.t - pad.b)
   const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')
   const area = `${line} L${x(points.length - 1)},${H - pad.b} L${x(0)},${H - pad.b} Z`
@@ -98,8 +103,24 @@ export function LineChart({
           <g>
             <title>{`Meta: ${fmt(target, 1)}${unit}`}</title>
             <line x1={pad.l} x2={W - pad.r} y1={y(target)} y2={y(target)} stroke="var(--gold)" strokeWidth={2} strokeDasharray="6 5" />
-            <text x={W - pad.r} y={y(target) - 6} textAnchor="end" style={{ fill: 'var(--gold-deep)', fontWeight: 700 }}>
+            <text x={pad.l + 6} y={y(target) - 8} textAnchor="start" style={{ fill: 'var(--gold-deep)', fontWeight: 700 }}>
               Meta {fmt(target, 1)}
+            </text>
+          </g>
+        )}
+        {extra === 1 && target !== undefined && (
+          <g>
+            <path
+              d={`M${x(points.length - 1).toFixed(1)},${y(last.value).toFixed(1)} L${x(points.length).toFixed(1)},${y(target).toFixed(1)}`}
+              fill="none"
+              stroke="var(--accent)"
+              strokeWidth={2}
+              strokeDasharray="3 5"
+              strokeLinecap="round"
+            />
+            <circle cx={x(points.length)} cy={y(target)} r={6} fill="var(--gold)" />
+            <text x={x(points.length)} y={H - 8} textAnchor="end" style={{ fill: 'var(--gold-deep)', fontWeight: 650 }}>
+              {shortDate(targetDate!)}
             </text>
           </g>
         )}

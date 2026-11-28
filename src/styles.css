@@ -1612,3 +1612,42 @@ input[type='number']::-webkit-inner-spin-button {
   font-size: 0.85rem;
   font-weight: 600;
 }
+
+/* ───────── Metas do aluno ───────── */
+.goal-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.goal-item.done {
+  background: var(--surface);
+}
+.goal-prog {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.goal-prog b {
+  width: 44px;
+  text-align: right;
+  font-size: 0.88rem;
+}
+.goal-prog-track {
+  flex: 1;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--line-soft);
+  overflow: hidden;
+}
+.goal-prog-track span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.goal-prog-track span.late {
+  background: var(--gold);
+}

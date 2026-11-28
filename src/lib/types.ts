@@ -1,5 +1,18 @@
 export type Sex = 'M' | 'F'
 
+export type MetricKey = 'weight' | 'fat' | 'lean' | 'fatMass' | 'bmi' | 'cintura' | 'abdomen' | 'quadril' | 'vo2' | 'pushups' | 'situps' | 'sitReach'
+
+/** Meta de uma medida do aluno, com valor de partida e prazo opcional */
+export interface StudentGoal {
+  id: string
+  metric: MetricKey
+  start: number
+  startDate: string // yyyy-mm-dd
+  target: number
+  deadline?: string // yyyy-mm-dd
+  createdAt: string
+}
+
 export interface Student {
   id: string
   name: string
@@ -9,6 +22,7 @@ export interface Student {
   phone?: string
   goal?: string
   notes?: string
+  goals?: StudentGoal[]
   createdAt: string
 }
 
